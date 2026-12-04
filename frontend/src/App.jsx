@@ -183,7 +183,7 @@ export default function App() {
                     ? "Gemini is looking at your photo."
                     : preview
                     ? "Hit classify and we'll tell you what this most likely is."
-                    : "Add a photo of one piece of clothing to get started."}
+                    : "Add mulitple clothes photo   to get started."}
                 </p>
               </>
             )}
