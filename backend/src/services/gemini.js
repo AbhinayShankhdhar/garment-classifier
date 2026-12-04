@@ -13,14 +13,21 @@ export class AIServiceError extends Error {
 
 const LABELS = Object.keys(GARMENT_TYPES);
 
-// The instructions we send to Gemini along with the photo
-const PROMPT = `You are a clothing classifier. Look at the photo and estimate the probability that the main garment belongs to each of these types:
+// A garment counts as "detected" if its score is at least this (0.5 = 50%)
+export const DETECT_THRESHOLD = 0.5;
+
+// The instructions we send to Gemini along with the photo.
+// MULTI-LABEL: every type gets its own independent score, so a photo with
+// a shirt AND pants can score high on both (they don't share 100%).
+const PROMPT = `You are a clothing detector. Look at the photo and, for EACH of these garment types, estimate the probability that at least one garment of that type is clearly visible in the photo:
 
 ${LABELS.map((label) => `- ${label}: ${GARMENT_TYPES[label]}`).join("\n")}
 
+Score every type independently, from 0 to 1. The scores do NOT need to add up to 1: if a person wears a shirt and pants, both should be close to 1.
+Give "other" a high score only if the photo shows no garment of the other types.
+
 Reply with ONLY a JSON object, no other text, in exactly this shape:
-{"probabilities": {${LABELS.map((l) => `"${l}": <number 0-1>`).join(", ")}}}
-The probabilities must add up to 1.`;
+{"probabilities": {${LABELS.map((l) => `"${l}": <number 0-1>`).join(", ")}}}`;
 
 /**
  * Sends an image to Gemini and returns garment probabilities.
@@ -44,6 +51,8 @@ export async function classifyGarment(imageBuffer, mimeType) {
         ],
       },
     ],
+    // Ask Gemini to reply with plain JSON (no extra text)
+    generationConfig: { responseMimeType: "application/json" },
   };
 
   let response;
@@ -91,24 +100,32 @@ export function parseProbabilities(text) {
   return parsed.probabilities || parsed;
 }
 
-// Keeps only our labels, fixes bad numbers, makes them add up to 100%, sorts highest first
+// Keeps only our labels, fixes bad numbers (clamps to 0-1), sorts highest first,
+// and lists every garment above the threshold as "detected".
+// Scores are independent, so they are NOT scaled to add up to 100%.
 export function formatResult(rawProbabilities) {
-  const values = LABELS.map((label) => {
-    const p = Number(rawProbabilities?.[label]);
-    return Number.isFinite(p) && p > 0 ? p : 0;
-  });
+  const results = LABELS.map((label) => {
+    let p = Number(rawProbabilities?.[label]);
+    if (!Number.isFinite(p) || p < 0) p = 0;
+    if (p > 1 && p <= 100) p = p / 100; // in case Gemini answers 95 instead of 0.95
+    p = Math.min(p, 1);
+    return { label, percentage: Math.round(p * 1000) / 10 };
+  }).sort((a, b) => b.percentage - a.percentage);
 
-  const total = values.reduce((sum, p) => sum + p, 0);
-  if (total === 0) throw new AIServiceError("Gemini returned no usable probabilities", 502);
+  if (results[0].percentage === 0) {
+    throw new AIServiceError("Gemini returned no usable probabilities", 502);
+  }
 
-  const results = LABELS.map((label, i) => ({
-    label,
-    percentage: Math.round((values[i] / total) * 1000) / 10,
-  })).sort((a, b) => b.percentage - a.percentage);
+  let detected = results.filter((r) => r.percentage >= DETECT_THRESHOLD * 100);
+  // "other" only makes sense when no real garment was found
+  if (detected.some((r) => r.label !== "other")) {
+    detected = detected.filter((r) => r.label !== "other");
+  }
 
   return {
-    prediction: results[0].label,
+    detected, // e.g. [{label:"shirt",percentage:95},{label:"pant",percentage:92}]
+    prediction: results[0].label, // top garment (kept so older code still works)
     confidence: results[0].percentage,
-    results,
+    results, // every type with its own score
   };
 }

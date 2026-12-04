@@ -30,15 +30,23 @@ Response:
 
 ```json
 {
+  "detected": [
+    { "label": "shirt", "percentage": 95 },
+    { "label": "pant", "percentage": 92 }
+  ],
   "prediction": "shirt",
-  "confidence": 91.2,
+  "confidence": 95,
   "results": [
-    { "label": "shirt", "percentage": 91.2 },
-    { "label": "t-shirt", "percentage": 6.1 },
-    { "label": "jacket", "percentage": 1.9 }
+    { "label": "shirt", "percentage": 95 },
+    { "label": "pant", "percentage": 92 },
+    { "label": "t-shirt", "percentage": 4 }
   ]
 }
 ```
+
+Multi-label: each garment type gets its own score from 0 to 100, so the scores don't add up to 100.
+`detected` lists every garment scoring 50% or more.
+
 
 Errors always look like `{ "error": "message" }`:
 

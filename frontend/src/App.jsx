@@ -82,6 +82,12 @@ export default function App() {
     if (inputRef.current) inputRef.current.value = "";
   }
 
+  // Garments the backend says are in the photo (falls back to the top one for an older backend)
+  const detected = result
+    ? result.detected ?? [{ label: result.prediction, percentage: result.confidence }]
+    : [];
+  const detectedLabels = new Set(detected.map((d) => d.label));
+
   return (
     <div className="page">
       <PixelSprites />
@@ -184,23 +190,53 @@ export default function App() {
 
             {result && (
               <div className="result">
-                <p className="card-kicker">It looks like a</p>
-                <div className="winner">
-                  <span className="winner-name">{pretty(result.prediction)}</span>
-                  <span className="winner-pct">{Math.round(result.confidence)}%</span>
-                </div>
-                <div className="bars">
-                  {result.results.filter((r) => r.percentage > 0).map((r, i) => (
-                    <div className="bar-row" key={r.label} style={{ animationDelay: `${i * 70}ms` }}>
-                      <div className="bar-head">
-                        <span>{pretty(r.label)}</span>
-                        <span className="bar-pct">{Math.round(r.percentage)}%</span>
-                      </div>
-                      <div className="bar">
-                        <div className={`bar-fill ${i === 0 ? "top" : ""}`} style={{ "--w": `${r.percentage}%` }} />
-                      </div>
+                {detected.length === 0 ? (
+                  <>
+                    <p className="card-kicker">Not sure. Closest match</p>
+                    <div className="winner">
+                      <span className="winner-name">{pretty(result.prediction)}</span>
+                      <span className="winner-pct">{Math.round(result.confidence)}%</span>
                     </div>
-                  ))}
+                  </>
+                ) : detected.length === 1 ? (
+                  <>
+                    <p className="card-kicker">It looks like a</p>
+                    <div className="winner">
+                      <span className="winner-name">{pretty(detected[0].label)}</span>
+                      <span className="winner-pct">{Math.round(detected[0].percentage)}%</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="card-kicker">Found {detected.length} garments</p>
+                    <div className="winner multi">
+                      {detected.map((d, i) => (
+                        <span className="winner-item" key={d.label}>
+                          {i > 0 && <span className="winner-plus">+</span>}
+                          <span className="winner-name">{pretty(d.label)}</span>
+                          <span className="winner-pct">{Math.round(d.percentage)}%</span>
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <p className="bars-note">Each score is separate, so they don't add up to 100%.</p>
+                <div className="bars">
+                  {result.results.filter((r) => r.percentage > 0).map((r, i) => {
+                    const found = detectedLabels.has(r.label);
+                    return (
+                      <div className="bar-row" key={r.label} style={{ animationDelay: `${i * 70}ms` }}>
+                        <div className="bar-head">
+                          <span>{found ? "✓ " : ""}{pretty(r.label)}</span>
+                          <span className="bar-pct">{Math.round(r.percentage)}%</span>
+                        </div>
+                        <div className="bar">
+                          <div className={`bar-fill ${found ? "top" : ""}`} style={{ "--w": `${r.percentage}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -240,6 +240,12 @@ button { font: inherit; }
   box-shadow: 3px 3px 0 #ff8a3d;
 }
 
+.winner.multi { flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.winner-item { display: inline-flex; align-items: baseline; gap: 10px; }
+.winner.multi .winner-name { font-size: 46px; }
+.winner-plus { font-family: var(--pixel); font-size: 40px; color: var(--muted); margin-right: 4px; }
+.bars-note { font-size: 13px; color: var(--muted); margin: -8px 0 14px; }
+
 .bars { display: flex; flex-direction: column; gap: 14px; }
 .bar-row { animation: rise 0.4s ease both; }
 .bar-head { display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 6px; }
@@ -319,6 +325,8 @@ button { font: inherit; }
   .left > .section-label { margin-top: 8px; }
   .card { padding: 22px; }
   .winner-name { font-size: 44px; }
+  .winner.multi .winner-name { font-size: 34px; }
+  .winner-plus { font-size: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
